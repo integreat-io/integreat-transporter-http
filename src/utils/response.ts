@@ -1,9 +1,5 @@
 import type { Action, Response, Headers } from 'integreat'
-import {
-  HTTPError,
-  Response as GotResponse,
-  RequestError as GotRequestError,
-} from 'got'
+import { RequestError, Response as GotResponse } from 'got'
 
 export const dataFromResponse = (response: Response) =>
   typeof response.data === 'string'
@@ -66,22 +62,36 @@ const isGotResponse = (response: unknown): response is GotResponse =>
   typeof response === 'object' &&
   typeof (response as GotResponse).statusCode === 'number'
 
-const isGetRequestError = (error: Error): error is GotRequestError =>
-  typeof (error as GotRequestError).code === 'string'
+interface ErrorDetails {
+  statusCode?: number
+  statusMessage?: string
+  data?: unknown
+  headers?: Headers
+}
 
-const getStatusCodeFromError = (error: Error) =>
-  isGetRequestError(error) && error.code === 'ETIMEDOUT' ? 408 : undefined
+const extractFromRequestError = ({
+  code,
+  message,
+  response,
+}: RequestError): ErrorDetails => ({
+  statusCode: code === 'ETIMEDOUT' ? 408 : undefined,
+  statusMessage: message,
+  headers: response?.headers,
+})
 
-const extractFromError = (
-  error: unknown,
-): [number | undefined, string | undefined, unknown] =>
+const extractFromError = (error: unknown): ErrorDetails =>
   isGotResponse(error)
-    ? [error.statusCode, error.statusMessage, error.body]
-    : error instanceof HTTPError
-      ? [error.response.statusCode, error.response.statusMessage, undefined]
+    ? {
+        statusCode: error.statusCode,
+        statusMessage: error.statusMessage,
+        data: error.body,
+        headers: error.headers,
+      }
+    : error instanceof RequestError
+      ? extractFromRequestError(error)
       : error instanceof Error
-        ? [getStatusCodeFromError(error), error.message, undefined] // TODO: Return error.message in debug mode only?
-        : [undefined, 'Unknown response', undefined]
+        ? { statusMessage: error.message } // TODO: Return error.message in debug mode only?
+        : { statusMessage: 'Unknown response' }
 
 function responseStatusFromCode(statusCode?: number) {
   switch (statusCode) {
@@ -129,7 +139,7 @@ export function createResponseWithError(
   url: string,
   err: unknown,
 ) {
-  const [statusCode, statusMessage, data] = extractFromError(err)
+  const { statusCode, statusMessage, data, headers } = extractFromError(err)
 
   const status = responseStatusFromCode(statusCode)
   const error = errorFromStatus(
@@ -140,5 +150,5 @@ export function createResponseWithError(
     statusMessage,
   )
 
-  return createResponse(action, status, data, error)
+  return createResponse(action, status, data, error, headers)
 }

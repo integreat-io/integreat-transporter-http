@@ -516,7 +516,11 @@ test('should return error on other error', async () => {
 test('should return response on error', async () => {
   nock('http://json25.test')
     .get('/entries/error')
-    .reply(500, { error: 'No time to deal with this' })
+    .reply(
+      500,
+      { error: 'No time to deal with this' },
+      { 'Content-Type': 'application/json', 'X-Request-Id': 'req1' },
+    )
   const action = {
     type: 'GET',
     payload: { type: 'entry' },
@@ -538,6 +542,10 @@ test('should return response on error', async () => {
     'Server returned 500 for http://json25.test/entries/error',
   )
   assert.equal(ret.data, JSON.stringify({ error: 'No time to deal with this' }))
+  assert.deepEqual(ret.headers, {
+    'content-type': 'application/json',
+    'x-request-id': 'req1',
+  })
 })
 
 test('should return error on request error', async () => {
@@ -560,6 +568,7 @@ test('should return error on request error', async () => {
   const ret = await send(action, null)
 
   assert.equal(ret.status, 'error', `Responded with '${ret.status}'`)
+  assert.equal(ret.headers, undefined)
 })
 
 test('should respond with badrequest on 400', async () => {
@@ -607,7 +616,9 @@ test('should respond with timeout on 408', async () => {
 })
 
 test('should respond with toomany on 429', async () => {
-  nock('http://json30.test').put('/entries/ent1', '{}').reply(429, {})
+  nock('http://json30.test')
+    .put('/entries/ent1', '{}')
+    .reply(429, {}, { 'Retry-After': '120' })
   const action = {
     type: 'SET',
     payload: { type: 'entry', data: '{}' },
@@ -626,6 +637,7 @@ test('should respond with toomany on 429', async () => {
 
   assert.equal(ret.status, 'toomany', `Responded with '${ret.status}'`)
   assert.equal(typeof ret.error, 'string')
+  assert.equal(ret.headers?.['retry-after'], '120')
 })
 
 test('should reject on 401 with auth', async () => {
@@ -651,7 +663,9 @@ test('should reject on 401 with auth', async () => {
 })
 
 test('should reject on 401 without auth', async () => {
-  nock('http://json11.test').put('/entries/ent1', '{}').reply(401, {})
+  nock('http://json11.test')
+    .put('/entries/ent1', '{}')
+    .reply(401, {}, { 'WWW-Authenticate': 'Basic realm="Test"' })
   const action = {
     type: 'SET',
     payload: { type: 'entry', data: '{}' },
@@ -670,6 +684,7 @@ test('should reject on 401 without auth', async () => {
 
   assert.equal(ret.status, 'noaccess', `Responded with '${ret.status}'`)
   assert.equal(ret.error, 'Service requires authentication (401)')
+  assert.equal(ret.headers?.['www-authenticate'], 'Basic realm="Test"')
 })
 
 test('should reject on 403 ', async () => {
@@ -778,6 +793,7 @@ test('should time out when response body is delayed beyond timeout', async (t) =
 
   assert.equal(ret.status, 'timeout', `Responded with '${ret.status}'`)
   assert.equal(typeof ret.error, 'string')
+  assert.equal(ret.headers?.['content-type'], 'application/json')
 })
 
 test('should send with auth headers', async () => {
