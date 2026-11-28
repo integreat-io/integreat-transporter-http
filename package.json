@@ -51,10 +51,10 @@
   "devDependencies": {
     "@integreat/ts-dev-setup": "^10.0.0",
     "@types/debug": "^4.1.13",
-    "@types/node": "^26.6.5",
-    "@types/sinon": "^22.0.0",
+    "@types/node": "^26.6.11",
+    "@types/sinon": "^22.0.2",
     "integreat": "^1.7.1",
-    "nock": "^14.0.17",
+    "nock": "^15.0.7",
     "sinon": "^22.1.0"
   }
 }
