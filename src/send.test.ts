@@ -765,7 +765,10 @@ test('should support custom timeout in milliseconds', async () => {
 })
 
 test('should time out when response body is delayed beyond timeout', async (t) => {
-  // Nock can't send headers and then stall the body, so we use a real server
+  // Nock can't send headers and then stall the body, so we use a real server.
+  // Nock is disabled, as its interceptor leaks an unhandled rejection on timeout
+  nock.restore()
+  t.after(() => nock.activate())
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' })
     res.write('{')
