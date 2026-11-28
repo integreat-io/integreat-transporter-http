@@ -67,7 +67,8 @@ Available options for action meta options:
 - `responseFormat`: Controls what format the body data is returned in. `base64`
   will encode the raw body buffer as base64, while `string` will simply return
   the body as a string. Default is `string`
-- `timeout`: Timeout in milliseconds for the request. Default is 120000
+- `timeout`: Timeout in milliseconds for the entire request, including
+  receiving the full response body. Default is 120000
 - `rateLimit`: An object with properties `retry` and `maxDelay`. When `retry` is
   set to a number higher than 0, the transporter will retry on a 429 response,
   waiting the number of seconds indicated by the `retry-after` header in the

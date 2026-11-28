@@ -170,7 +170,7 @@ function optionsFromEndpoint({
       retry: retryFromOptions(options),
       throwHttpErrors: false,
       timeout: {
-        response:
+        request:
           typeof options?.timeout === 'number' ? options.timeout : 120000,
       },
     },

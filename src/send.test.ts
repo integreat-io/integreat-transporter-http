@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout } from 'node:timers/promises'
+import http from 'http'
+import type { AddressInfo } from 'net'
 import nock from 'nock'
 import transporter from './index.js'
 import { isObject } from './utils/is.js'
@@ -735,6 +737,37 @@ test('should support custom timeout in milliseconds', async () => {
         {
           uri: 'http://json27.test/entries/ent1',
           timeout: 1, // Set a very low timeout for making sure it times out
+        },
+        serviceId,
+      ),
+    },
+  }
+
+  const ret = await send(action, null)
+
+  assert.equal(ret.status, 'timeout', `Responded with '${ret.status}'`)
+  assert.equal(typeof ret.error, 'string')
+})
+
+test('should time out when response body is delayed beyond timeout', async (t) => {
+  // Nock can't send headers and then stall the body, so we use a real server
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.write('{')
+    setTimeout(500).then(() => res.end('}'))
+  })
+  server.listen(0)
+  t.after(() => server.close())
+  const { port } = server.address() as AddressInfo
+  const action = {
+    type: 'SET',
+    payload: { type: 'entry', data: '{}' },
+    meta: {
+      auth: {},
+      options: prepareOptions(
+        {
+          uri: `http://localhost:${port}/entries/ent1`,
+          timeout: 100,
         },
         serviceId,
       ),
