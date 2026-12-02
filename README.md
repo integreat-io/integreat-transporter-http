@@ -35,6 +35,26 @@ const great = Integreat.create(defs, {
 // ... and then dispatch actions as usual
 ```
 
+To use your own agents for HTTP and HTTPS requests, e.g. to keep connections
+alive, create the transporter with `createHttpTransporter()`:
+
+```javascript
+import http from 'node:http'
+import https from 'node:https'
+import { createHttpTransporter } from 'integreat-transporter-http'
+
+const httpTransporter = createHttpTransporter({
+  httpAgent: new http.Agent({ keepAlive: true }),
+  httpsAgent: new https.Agent({ keepAlive: true }),
+})
+```
+
+Both agents are optional. When one is not given, Node's global agent is used for
+that protocol. The agents are used for all services with this transporter, so
+register several transporters under different ids to use different agents for
+different services. You are responsible for destroying the agents when you are
+done with them.
+
 Example source configuration:
 
 ```javascript

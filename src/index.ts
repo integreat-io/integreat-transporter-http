@@ -4,26 +4,38 @@ import listen from './listen.js'
 import stopListening from './stopListening.js'
 import disconnect from './disconnect.js'
 import type { Transporter } from 'integreat'
-import type { ServiceOptions, HandlerCase } from './types.js'
+import type {
+  ServiceOptions,
+  HandlerCase,
+  TransporterOptions,
+} from './types.js'
 
 export { actionFromRequest } from './utils/request.js'
 export { httpResponseFromResponse } from './utils/response.js'
 export type { HttpResponse } from './utils/response.js'
-export type { IncomingOptions, HttpChallenge } from './types.js'
+export type {
+  IncomingOptions,
+  HttpChallenge,
+  TransporterOptions,
+} from './types.js'
 
+// Shared by all transporter instances, as they share the servers listening on
+// each port.
 const portHandlers = new Map<number, Set<HandlerCase>>()
 
 /**
- * HTTP Transporter for Integreat
+ * Create an HTTP Transporter for Integreat
  */
-const httpTransporter: Transporter = {
+export const createHttpTransporter = (
+  transporterOptions: TransporterOptions = {},
+): Transporter => ({
   authentication: 'asHttpHeaders',
 
   prepareOptions: (options: ServiceOptions) => options,
 
   connect,
 
-  send,
+  send: send(transporterOptions),
 
   shouldListen: (options: ServiceOptions) => !!options.incoming,
 
@@ -32,6 +44,9 @@ const httpTransporter: Transporter = {
   stopListening: stopListening(portHandlers),
 
   disconnect: disconnect(portHandlers),
-}
+})
 
-export default httpTransporter
+/**
+ * HTTP Transporter for Integreat
+ */
+export default createHttpTransporter()

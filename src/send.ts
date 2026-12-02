@@ -4,7 +4,7 @@ import queryString from 'query-string'
 import { createResponse, createResponseWithError } from './utils/response.js'
 import { isDate } from './utils/is.js'
 import type { Action, Response, Headers } from 'integreat'
-import type { ServiceOptions, Connection } from './types.js'
+import type { ServiceOptions, Connection, TransporterOptions } from './types.js'
 
 type KeyVal = [string, string]
 
@@ -82,9 +82,10 @@ const prepareQueryParams = (params: Record<string, unknown>) =>
     Object.entries(params)
       .filter(([_key, value]) => value !== undefined)
       .flatMap(([key, value]) =>
-        (Array.isArray(value) ? value : [value]).map(
-          (val): KeyVal => [key, prepareQueryValue(val)],
-        ),
+        (Array.isArray(value) ? value : [value]).map((val): KeyVal => [
+          key,
+          prepareQueryValue(val),
+        ]),
       ),
   )
 
@@ -152,11 +153,25 @@ function retryFromOptions(
   }
 }
 
-function optionsFromEndpoint({
-  payload,
-  meta: { options, auth } = {},
-}: Action): [string | undefined, Omit<OptionsOfTextResponseBody, 'url'>] {
+function agentFromOptions({
+  httpAgent,
+  httpsAgent,
+}: TransporterOptions): OptionsOfTextResponseBody['agent'] {
+  if (!httpAgent && !httpsAgent) {
+    return undefined
+  }
+  return {
+    ...(httpAgent ? { http: httpAgent } : {}),
+    ...(httpsAgent ? { https: httpsAgent } : {}),
+  }
+}
+
+function optionsFromEndpoint(
+  { payload, meta: { options, auth } = {} }: Action,
+  transporterOptions: TransporterOptions,
+): [string | undefined, Omit<OptionsOfTextResponseBody, 'url'>] {
   const method = selectMethod(options, payload.data)
+  const agent = agentFromOptions(transporterOptions)
   return [
     generateUrl(options),
     {
@@ -173,6 +188,7 @@ function optionsFromEndpoint({
         request:
           typeof options?.timeout === 'number' ? options.timeout : 120000,
       },
+      ...(agent ? { agent } : {}),
     },
   ]
 }
@@ -208,40 +224,41 @@ const responseFromGotResponse = (
       )
     : createResponseWithError(action, url, gotResponse)
 
-export default async function send(
-  action: Action,
-  connection: Connection | null,
-): Promise<Response> {
-  const [url, options] = optionsFromEndpoint(action)
+export default (transporterOptions: TransporterOptions) =>
+  async function send(
+    action: Action,
+    connection: Connection | null,
+  ): Promise<Response> {
+    const [url, options] = optionsFromEndpoint(action, transporterOptions)
 
-  if (!url) {
-    return createResponse(
-      action,
-      'badrequest',
-      undefined,
-      'No uri is provided in the action',
-    )
-  }
+    if (!url) {
+      return createResponse(
+        action,
+        'badrequest',
+        undefined,
+        'No uri is provided in the action',
+      )
+    }
 
-  const logOptions = {
-    url: prepareLogUrl(url, options.searchParams as URLSearchParams),
-    ...options,
-  }
-  const noLogging = !!action.meta?.noLogging
+    const logOptions = {
+      url: prepareLogUrl(url, options.searchParams as URLSearchParams),
+      ...options,
+    }
+    const noLogging = !!action.meta?.noLogging
 
-  if (connection?.waitFn) {
-    // This is present when we have throttle setting, and will cause us to wait
-    // if the limit is reaching within the set interval.
-    await connection.waitFn()
-  }
+    if (connection?.waitFn) {
+      // This is present when we have throttle setting, and will cause us to wait
+      // if the limit is reaching within the set interval.
+      await connection.waitFn()
+    }
 
-  try {
-    logRequest(logOptions, noLogging)
-    const gotResponse = await got(url, options)
-    const response = responseFromGotResponse(gotResponse, url, action)
-    logResponse(response, logOptions, noLogging)
-    return response
-  } catch (error) {
-    return createResponseWithError(action, url, error)
+    try {
+      logRequest(logOptions, noLogging)
+      const gotResponse = await got(url, options)
+      const response = responseFromGotResponse(gotResponse, url, action)
+      logResponse(response, logOptions, noLogging)
+      return response
+    } catch (error) {
+      return createResponseWithError(action, url, error)
+    }
   }
-}

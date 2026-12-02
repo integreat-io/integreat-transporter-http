@@ -2,18 +2,61 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout } from 'node:timers/promises'
 import http from 'http'
+import https from 'https'
+import net from 'net'
 import type { AddressInfo } from 'net'
 import nock from 'nock'
 import transporter from './index.js'
 import { isObject } from './utils/is.js'
 import connect from './connect.js'
 
-import send from './send.js'
+import createSend from './send.js'
 
 // Setup
 
+const send = createSend({})
 const { prepareOptions } = transporter
 const serviceId = 'http'
+
+class CountingHttpAgent extends http.Agent {
+  connections = 0
+
+  createConnection(
+    ...args: Parameters<http.Agent['createConnection']>
+  ): ReturnType<http.Agent['createConnection']> {
+    this.connections++
+    return super.createConnection(...args)
+  }
+}
+
+// Connects without TLS, so requests through it only succeed against a plain
+// http server when this agent is actually used.
+class PlainHttpsAgent extends https.Agent {
+  connections = 0
+
+  createConnection(
+    options: net.NetConnectOpts,
+  ): ReturnType<https.Agent['createConnection']> {
+    this.connections++
+    return net.createConnection(options)
+  }
+}
+
+function startServer() {
+  const server = http.createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end('{"id":"ent1"}')
+  })
+  server.listen(0)
+  const { port } = server.address() as AddressInfo
+  return { server, port }
+}
+
+const createGetAction = (uri: string) => ({
+  type: 'GET',
+  payload: { type: 'entry' },
+  meta: { options: prepareOptions({ uri }, serviceId) },
+})
 
 function extractTimestamp(data: unknown): number {
   if (typeof data === 'string') {
@@ -1202,4 +1245,64 @@ test('should honor noLogging', async () => {
 
   assert.equal(ret.status, 'ok', `Responded with '${ret.status}'`)
   assert(scope.isDone())
+})
+
+// Tests -- agents
+
+test('should send http request through the given http agent', async (t) => {
+  nock.restore()
+  const { server, port } = startServer()
+  t.after(() => server.close())
+  const httpAgent = new CountingHttpAgent()
+  const sendWithAgents = createSend({ httpAgent })
+  const action = createGetAction(`http://localhost:${port}/entries/ent1`)
+
+  const ret = await sendWithAgents(action, null)
+
+  assert.equal(ret.status, 'ok', `Responded with '${ret.status}'`)
+  assert.equal(httpAgent.connections, 1)
+})
+
+test('should send https request through the given https agent', async (t) => {
+  nock.restore()
+  const { server, port } = startServer()
+  t.after(() => server.close())
+  const httpsAgent = new PlainHttpsAgent()
+  const sendWithAgents = createSend({ httpsAgent })
+  const action = createGetAction(`https://localhost:${port}/entries/ent1`)
+
+  const ret = await sendWithAgents(action, null)
+
+  assert.equal(ret.status, 'ok', `Responded with '${ret.status}'`)
+  assert.equal(httpsAgent.connections, 1)
+})
+
+test('should pick the agent matching the protocol', async (t) => {
+  nock.restore()
+  const { server, port } = startServer()
+  t.after(() => server.close())
+  const httpAgent = new CountingHttpAgent()
+  const httpsAgent = new PlainHttpsAgent()
+  const sendWithAgents = createSend({ httpAgent, httpsAgent })
+  const action = createGetAction(`http://localhost:${port}/entries/ent1`)
+
+  const ret = await sendWithAgents(action, null)
+
+  assert.equal(ret.status, 'ok', `Responded with '${ret.status}'`)
+  assert.equal(httpAgent.connections, 1)
+  assert.equal(httpsAgent.connections, 0)
+})
+
+test('should use global agent when only https agent is given', async (t) => {
+  nock.restore()
+  const { server, port } = startServer()
+  t.after(() => server.close())
+  const httpsAgent = new PlainHttpsAgent()
+  const sendWithAgents = createSend({ httpsAgent })
+  const action = createGetAction(`http://localhost:${port}/entries/ent1`)
+
+  const ret = await sendWithAgents(action, null)
+
+  assert.equal(ret.status, 'ok', `Responded with '${ret.status}'`)
+  assert.equal(httpsAgent.connections, 0)
 })

@@ -1,4 +1,5 @@
 import type http from 'http'
+import type https from 'https'
 import type { Headers, Dispatch, AuthenticateExternal } from 'integreat'
 
 export interface HttpChallenge {
@@ -18,6 +19,11 @@ export interface IncomingOptions {
   sourceService?: string
   challenges?: HttpChallenge[]
   caseSensitivePath?: boolean
+}
+
+export interface TransporterOptions {
+  httpAgent?: http.Agent
+  httpsAgent?: https.Agent
 }
 
 export interface ServiceOptions extends Record<string, unknown> {

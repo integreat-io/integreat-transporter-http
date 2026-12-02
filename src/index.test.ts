@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import http from 'node:http'
 
 import transporter, {
+  createHttpTransporter,
   actionFromRequest,
   httpResponseFromResponse,
 } from './index.js'
@@ -21,6 +23,20 @@ test('should be a transporter', () => {
   assert.equal(typeof transporter.listen, 'function')
   assert.equal(typeof transporter.stopListening, 'function')
   assert.equal(typeof transporter.disconnect, 'function')
+})
+
+test('should create a transporter with the factory', () => {
+  const transporter = createHttpTransporter({ httpAgent: new http.Agent() })
+
+  assert.equal(transporter.authentication, 'asHttpHeaders')
+  assert.equal(typeof transporter.send, 'function')
+  assert.equal(typeof transporter.listen, 'function')
+})
+
+test('should create a transporter with the factory without options', () => {
+  const transporter = createHttpTransporter()
+
+  assert.equal(typeof transporter.send, 'function')
 })
 
 test('should export request and response helpers', () => {
