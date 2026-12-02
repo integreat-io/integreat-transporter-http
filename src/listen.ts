@@ -95,9 +95,8 @@ function respond(
   try {
     res.writeHead(statusCode, headers).end(body)
   } catch {
-    res
-      .writeHead(500)
-      .end(JSON.stringify({ status: 'error', error: 'Internal server error' }))
+    const error = createErrorHttpResponse(500, 'error', 'Internal server error')
+    res.writeHead(error.statusCode, error.headers).end(error.body)
   }
 }
 
@@ -187,9 +186,10 @@ async function handleIncoming(
 
   const handleCase = findMatchingHandlerCase(ourServices, action)
   if (!handleCase || !handleCase.dispatch || !handleCase.authenticate) {
-    // No handle case matches, return 404
-    res.writeHead(404)
-    res.end()
+    respond(
+      res,
+      createErrorHttpResponse(404, 'notfound', 'No matching service'),
+    )
     return
   }
   const { options, dispatch } = handleCase

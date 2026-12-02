@@ -806,6 +806,32 @@ test('should respond with 500 when authenticate throws', async (t) => {
   assert.equal(dispatch.callCount, 0)
 })
 
+test('should respond with 500 when response headers are invalid', async (t) => {
+  const dispatch = sinon.stub().resolves({
+    status: 'ok',
+    data: [],
+    headers: { 'x-invalid': 'line\nbreak' },
+  })
+  const connection = {
+    status: 'ok',
+    server: http.createServer(),
+    incoming: { host: ['localhost'], path: ['/entries'], port: 9059 },
+  }
+  t.after(() => connection.server.close())
+  const url = 'http://localhost:9059/entries'
+
+  const ret = await listen(portHandlers)(dispatch, connection, authenticate)
+  const response = await sendRequest(url, options)
+
+  assert.deepEqual(ret, { status: 'ok' })
+  assert.equal(response.statusCode, 500)
+  assert.equal(response.headers['content-type'], 'application/json')
+  assert.equal(
+    response.body,
+    JSON.stringify({ status: 'error', error: 'Internal server error' }),
+  )
+})
+
 test('should respond with 401 on autherror', async (t) => {
   const dispatch = sinon.stub().resolves({
     status: 'autherror',
@@ -1113,7 +1139,11 @@ test('should return 404 when path pattern does not match', async (t) => {
   assert.deepEqual(ret, { status: 'ok' })
   assert.equal(dispatch.callCount, 0)
   assert.equal(response.statusCode, 404)
-  assert(!response.headers['content-type'])
+  assert.equal(response.headers['content-type'], 'application/json')
+  assert.equal(
+    response.body,
+    JSON.stringify({ status: 'notfound', error: 'No matching service' }),
+  )
 })
 
 test('should dispatch when url path is below path pattern', async (t) => {
@@ -1228,7 +1258,11 @@ test('should return 404 when host pattern does not match', async (t) => {
   assert.deepEqual(ret, { status: 'ok' })
   assert.equal(dispatch.callCount, 0)
   assert.equal(response.statusCode, 404)
-  assert(!response.headers['content-type'])
+  assert.equal(response.headers['content-type'], 'application/json')
+  assert.equal(
+    response.body,
+    JSON.stringify({ status: 'notfound', error: 'No matching service' }),
+  )
 })
 
 test('should dispatch when path pattern is root', async (t) => {
