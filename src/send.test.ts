@@ -1025,7 +1025,7 @@ test('should throttle calls when options has throttle settings', async () => {
     },
   }
 
-  const conn = await connect(options, null, null) // We need to connect to get the throttle function
+  const conn = await connect({})(options, null, null) // We need to connect to get the throttle function
   const ret0 = await send(action, conn)
   const ret1 = await send(action, conn)
   const ret2 = await send(action, conn)

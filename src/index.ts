@@ -3,6 +3,7 @@ import send from './send.js'
 import listen from './listen.js'
 import stopListening from './stopListening.js'
 import disconnect from './disconnect.js'
+import { assertValidIncomingOptions } from './utils/server.js'
 import type { Transporter } from 'integreat'
 import type {
   ServiceOptions,
@@ -17,6 +18,7 @@ export type {
   IncomingOptions,
   HttpChallenge,
   TransporterOptions,
+  TransporterIncomingOptions,
 } from './types.js'
 
 // Shared by all transporter instances, as they share the servers listening on
@@ -24,27 +26,32 @@ export type {
 const portHandlers = new Map<number, Set<HandlerCase>>()
 
 /**
- * Create an HTTP Transporter for Integreat
+ * Create an HTTP Transporter for Integreat. Throws when the incoming options
+ * are invalid.
  */
-export const createHttpTransporter = (
+export function createHttpTransporter(
   transporterOptions: TransporterOptions = {},
-): Transporter => ({
-  authentication: 'asHttpHeaders',
+): Transporter {
+  assertValidIncomingOptions(transporterOptions.incoming)
 
-  prepareOptions: (options: ServiceOptions) => options,
+  return {
+    authentication: 'asHttpHeaders',
 
-  connect,
+    prepareOptions: (options: ServiceOptions) => options,
 
-  send: send(transporterOptions),
+    connect: connect(transporterOptions),
 
-  shouldListen: (options: ServiceOptions) => !!options.incoming,
+    send: send(transporterOptions),
 
-  listen: listen(portHandlers),
+    shouldListen: (options: ServiceOptions) => !!options.incoming,
 
-  stopListening: stopListening(portHandlers),
+    listen: listen(portHandlers),
 
-  disconnect: disconnect(portHandlers),
-})
+    stopListening: stopListening(portHandlers),
+
+    disconnect: disconnect(portHandlers),
+  }
+}
 
 /**
  * HTTP Transporter for Integreat

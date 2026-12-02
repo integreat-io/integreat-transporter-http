@@ -55,6 +55,39 @@ register several transporters under different ids to use different agents for
 different services. You are responsible for destroying the agents when you are
 done with them.
 
+You may also set timeouts for the servers that receive incoming requests, under
+`incoming`:
+
+```javascript
+const httpTransporter = createHttpTransporter({
+  incoming: {
+    keepAliveTimeout: 65000,
+    headersTimeout: 66000,
+    requestTimeout: 300000,
+  },
+})
+```
+
+All values are in milliseconds:
+
+- `keepAliveTimeout`: How long the server keeps an idle connection open after
+  sending a response, before closing it. When running behind a load balancer or
+  proxy that reuses connections, set this higher than the proxy's idle timeout
+  (e.g. `65000` behind a proxy with a 60 second idle timeout). Otherwise the
+  proxy may send a request on a connection the server is closing, and the client
+  will get occasional 502 errors or connection resets.
+- `headersTimeout`: How long the server waits to receive the complete request
+  headers. This guards against clients that send headers very slowly. When you
+  raise `keepAliveTimeout`, set this a little higher than it. It may not be
+  higher than `requestTimeout`.
+- `requestTimeout`: How long the server waits to receive the entire request,
+  including the body. Raise it if you expect large requests over slow
+  connections. `0` disables the timeout.
+
+Options that are not set keep Node's defaults. Each port is served by one
+server, so all transporters listening on the same port should use the same
+settings. `createHttpTransporter()` throws when the given settings are invalid.
+
 Example source configuration:
 
 ```javascript

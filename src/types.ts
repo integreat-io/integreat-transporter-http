@@ -21,9 +21,16 @@ export interface IncomingOptions {
   caseSensitivePath?: boolean
 }
 
+export interface TransporterIncomingOptions {
+  keepAliveTimeout?: number
+  headersTimeout?: number
+  requestTimeout?: number
+}
+
 export interface TransporterOptions {
   httpAgent?: http.Agent
   httpsAgent?: https.Agent
+  incoming?: TransporterIncomingOptions
 }
 
 export interface ServiceOptions extends Record<string, unknown> {

@@ -56,6 +56,31 @@ test('connect should return connection object', async () => {
   assert.deepEqual(ret, connection)
 })
 
+test('should create server with incoming options from the factory', async () => {
+  const transporter = createHttpTransporter({
+    incoming: { keepAliveTimeout: 65000 },
+  })
+  const options = { incoming: { host: 'test1.api', port: 9060 } }
+
+  const ret = await transporter.connect(options, {}, null, emit)
+
+  assert.equal(ret?.status, 'ok')
+  const server = ret?.server as http.Server | undefined
+  assert.equal(server?.keepAliveTimeout, 65000)
+
+  server?.close()
+})
+
+test('should throw when incoming options are invalid', () => {
+  assert.throws(
+    () =>
+      createHttpTransporter({
+        incoming: { headersTimeout: 400000, requestTimeout: 300000 },
+      }),
+    /Invalid incoming options for HTTP transporter:.*headersTimeout/,
+  )
+})
+
 test('should do nothing when callling disconnect', async () => {
   const ret = await transporter.disconnect(null)
 
