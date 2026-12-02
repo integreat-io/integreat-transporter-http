@@ -53,7 +53,7 @@
     "@types/debug": "^4.1.13",
     "@types/node": "^26.6.11",
     "@types/sinon": "^22.0.2",
-    "integreat": "^1.7.1",
+    "integreat": "^1.8.0",
     "nock": "^14.0.17",
     "sinon": "^22.1.0"
   }
