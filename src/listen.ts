@@ -1,20 +1,16 @@
 import debugFn from 'debug'
-import { actionFromRequest } from './utils/request.js'
-import {
-  dataFromResponse,
-  statusCodeFromResponse,
-  normalizeHeaders,
-} from './utils/response.js'
+import { createAction, lowerCaseActionPath } from './utils/request.js'
+import { createHttpResponse } from './utils/response.js'
 import type http from 'http'
 import type { Server } from 'http'
 import type {
   Dispatch,
   Action,
   Response,
-  Headers,
   Ident,
   AuthenticateExternal,
 } from 'integreat'
+import type { HttpResponse } from './utils/response.js'
 import type {
   Connection,
   ConnectionIncomingOptions,
@@ -65,16 +61,6 @@ function actionMatchesOptions(
     hostScore > 0 ? matchesPath(action.payload.path, options.path) : 0
   return pathScore > 0 ? hostScore + pathScore : 0
 }
-const lowerCaseActionPath = (action: Action): Action => ({
-  ...action,
-  payload: {
-    ...action.payload,
-    path:
-      typeof action.payload.path === 'string'
-        ? action.payload.path.toLowerCase()
-        : undefined,
-  },
-})
 
 const setIdentAndSourceService = (
   action: Action,
@@ -92,54 +78,26 @@ const setIdentAndSourceService = (
       }
     : { ...action, meta: { ...action.meta, ident } }
 
+const createErrorHttpResponse = (
+  statusCode: number,
+  status: string,
+  error: string,
+) => ({
+  statusCode,
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ status, error }),
+})
+
 function respond(
   res: http.ServerResponse,
-  statusCode: number,
-  responseData?: string,
-  responseHeaders?: Headers,
+  { statusCode, headers, body }: HttpResponse,
 ) {
   try {
-    const headers = normalizeHeaders(responseHeaders)
-    res
-      .writeHead(statusCode, {
-        'content-type': 'application/json',
-        ...headers,
-      })
-      .end(responseData)
+    res.writeHead(statusCode, headers).end(body)
   } catch {
     res
       .writeHead(500)
       .end(JSON.stringify({ status: 'error', error: 'Internal server error' }))
-  }
-}
-
-function wwwAuthHeadersFromOptions(options?: ConnectionIncomingOptions) {
-  const { challenges } = options || {}
-  if (Array.isArray(challenges) && challenges.length > 0) {
-    // There may be more than one challenge, but we only support one for now
-    const challenge = challenges[0]
-    const params = [
-      ...(challenge.realm ? [`realm="${challenge.realm}"`] : []),
-      ...Object.entries(challenge.params).map(
-        ([key, value]) => `${key}="${value}"`,
-      ),
-    ].join(', ')
-    return {
-      ['www-authenticate']: `${challenge.scheme}${params ? ` ${params}` : ''}`,
-    }
-  }
-
-  return {}
-}
-
-function getHeadersAndSetAuthHeaders(
-  response: Response,
-  options?: ConnectionIncomingOptions,
-) {
-  if (response.status === 'noaccess' && response.reason === 'noauth') {
-    return { ...response.headers, ...wwwAuthHeadersFromOptions(options) }
-  } else {
-    return response.headers
   }
 }
 
@@ -205,8 +163,7 @@ const respondWithError = (res: http.ServerResponse) =>
     } else {
       respond(
         res,
-        500,
-        JSON.stringify({ status: 'error', error: 'Internal server error' }),
+        createErrorHttpResponse(500, 'error', 'Internal server error'),
       )
     }
   }
@@ -217,14 +174,10 @@ async function handleIncoming(
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ) {
-  const action = await actionFromRequest(req, incomingPort)
+  const action = await createAction(req, incomingPort)
   if (!action) {
     debug(`Incoming request with invalid url: ${req.url}`)
-    respond(
-      res,
-      400,
-      JSON.stringify({ status: 'badrequest', error: 'Invalid url' }),
-    )
+    respond(res, createErrorHttpResponse(400, 'badrequest', 'Invalid url'))
     return
   }
   debug(
@@ -243,11 +196,8 @@ async function handleIncoming(
 
   const incomingAction = await authAndPrepareAction(action, handleCase)
   const response = await dispatch(incomingAction)
-  const responseData = dataFromResponse(response)
-  const statusCode = statusCodeFromResponse(response)
-  const headers = getHeadersAndSetAuthHeaders(response, options)
 
-  respond(res, statusCode, responseData, headers)
+  respond(res, createHttpResponse(response, options))
 }
 
 // The http server ignores the promise returned from a request handler, so we

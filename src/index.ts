@@ -6,6 +6,11 @@ import disconnect from './disconnect.js'
 import type { Transporter } from 'integreat'
 import type { ServiceOptions, HandlerCase } from './types.js'
 
+export { actionFromRequest } from './utils/request.js'
+export { httpResponseFromResponse } from './utils/response.js'
+export type { HttpResponse } from './utils/response.js'
+export type { IncomingOptions, HttpChallenge } from './types.js'
+
 const portHandlers = new Map<number, Set<HandlerCase>>()
 
 /**

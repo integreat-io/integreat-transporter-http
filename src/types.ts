@@ -4,6 +4,10 @@ import type { Headers, Dispatch, AuthenticateExternal } from 'integreat'
 export interface HttpChallenge {
   scheme: string
   realm?: string
+  params?: Record<string, string>
+}
+
+export interface PreparedHttpChallenge extends HttpChallenge {
   params: Record<string, string>
 }
 
@@ -50,7 +54,7 @@ export interface ConnectionIncomingOptions {
   path: string[]
   port: number
   sourceService?: string
-  challenges?: HttpChallenge[]
+  challenges?: PreparedHttpChallenge[]
   caseSensitivePath?: boolean
 }
 

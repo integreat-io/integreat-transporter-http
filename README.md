@@ -1,9 +1,8 @@
 # HTTP transport for Integreat
 
-Transporter that lets
-[Integreat](https://github.com/integreat-io/integreat) send and receive data
-over http/https. Also contains [an authenticator](#authenticator) for http
-specific authentication.
+Transporter that lets [Integreat](https://github.com/integreat-io/integreat)
+send and receive data over http/https. Also contains
+[an authenticator](#authenticator) for http specific authentication.
 
 [![npm Version](https://img.shields.io/npm/v/integreat-transporter-http.svg)](https://www.npmjs.com/package/integreat-transporter-http)
 [![Maintainability](https://qlty.sh/badges/29be9d4d-d00a-4b5b-8a33-7652114ae160/maintainability.svg)](https://qlty.sh/gh/integreat-io/projects/integreat-transporter-http)
@@ -54,21 +53,21 @@ Available options for action meta options:
 
 - `uri`: The request uri
 - `baseUri`: Used as a base for the `uri`, when provided
-- `queryParams`: An object of query parameters to use for the request. The
-  keys and values of the object will be keys and values in the query string.
-  Value will be forced to strings
+- `queryParams`: An object of query parameters to use for the request. The keys
+  and values of the object will be keys and values in the query string. Value
+  will be forced to strings
 - `authAsQuery`: When set to `true`, auth object will be included as query
   params. Use with care
-- `authInData`: This signals to the transporter that we will provide the auth
-  in the data of the actions, and so it will not be set in the headers. Default
-  is `false`
+- `authInData`: This signals to the transporter that we will provide the auth in
+  the data of the actions, and so it will not be set in the headers. Default is
+  `false`
 - `headers`: An object of key/value pairs use directly as request headers. It
   will be combined with the `headers` object on the `payload`.
 - `responseFormat`: Controls what format the body data is returned in. `base64`
   will encode the raw body buffer as base64, while `string` will simply return
   the body as a string. Default is `string`
-- `timeout`: Timeout in milliseconds for the entire request, including
-  receiving the full response body. Default is 120000
+- `timeout`: Timeout in milliseconds for the entire request, including receiving
+  the full response body. Default is 120000
 - `rateLimit`: An object with properties `retry` and `maxDelay`. When `retry` is
   set to a number higher than 0, the transporter will retry on a 429 response,
   waiting the number of seconds indicated by the `retry-after` header in the
@@ -76,45 +75,44 @@ Available options for action meta options:
   `maxDelay` is set, a request will not be retry if it means waiting longer than
   the number of seconds in `maxDelay`.
 - `throttle`: An object with the properties `limit` and `interval`. Both should
-  be numbers. `limit` defines how many times we will send requests to a
-  service within the time period set by `interval` (in milliseconds). This is
-  very simplistic rate limiting, and will cause the transporter to simply pause
+  be numbers. `limit` defines how many times we will send requests to a service
+  within the time period set by `interval` (in milliseconds). This is very
+  simplistic rate limiting, and will cause the transporter to simply pause
   between calls when the limit is reached for an interval. Now that we have
   `rateLimit`, `throttle` is no longer the prefered option.
 
-- `incoming`: An object with options to define an incoming service. The
-  precense of this object will start an http server, and the properties of the
-  object will define what requests this service will respond to. The following
-  options are available:
+- `incoming`: An object with options to define an incoming service. The precense
+  of this object will start an http server, and the properties of the object
+  will define what requests this service will respond to. The following options
+  are available:
   - `port`: The port to listen on. Default is 8080
-  - `host`: The host to listen on. This is case insensitive. Default is any
-    host
-  - `path`: The path to listen on. This will match anything "below" the path
-    you specify, meaning `'/entries'` will match `'/entries/ent1'`. The match
-    is case insensitive. Default is any path
-  - `sourceService`: When this is a string, it will be set as `sourceService`
-    on the action being dispatched from the listener. Only use this if you
-    want to override the default behaviour of Integreat, that is to set the id
-    of the service as `sourceService`.
+  - `host`: The host to listen on. This is case insensitive. Default is any host
+  - `path`: The path to listen on. This will match anything "below" the path you
+    specify, meaning `'/entries'` will match `'/entries/ent1'`. The match is
+    case insensitive. Default is any path
+  - `sourceService`: When this is a string, it will be set as `sourceService` on
+    the action being dispatched from the listener. Only use this if you want to
+    override the default behaviour of Integreat, that is to set the id of the
+    service as `sourceService`.
   - `challenges`: An array of challenge objects, used to form the correct
     response headers when an incoming request is unauthorized. The objects has
-    the following properties: `scheme`, `realm`, and `params`. The two first
-    are string and are defined by the relevant authentication method, while
-    the last one is an object with key/value pairs that will be added to the
-    header. The default is no challenge.
+    the following properties: `scheme`, `realm`, and `params`. The two first are
+    string and are defined by the relevant authentication method, while the last
+    one is an object with key/value pairs that will be added to the header. The
+    default is no challenge.
   - `caseSensitivePath`: When set to `true`, the path will keep its original
     case. Default is `false`. Note that the default will change in the next
     major version, so it's good practice to set it explicitly and not rely on
     the default.
 
 **A note on headers:** Actions may have an `headers` object on the payload and
-the `meta.options` object. If they are both there, they will be merged, with
-the `payload.headers` object taking precedence. Also, if there's no
-`Content-Type` header in the action, and this is not a `GET` request, it will
-be set based on the `payload.data`. If it is a string, the content type will
-be `'text/plain'`, otherwise it will be `'application/json'`. Finally, the
-authenticator set for the service may have provided an object of headers,
-which will override everything else.
+the `meta.options` object. If they are both there, they will be merged, with the
+`payload.headers` object taking precedence. Also, if there's no `Content-Type`
+header in the action, and this is not a `GET` request, it will be set based on
+the `payload.data`. If it is a string, the content type will be `'text/plain'`,
+otherwise it will be `'application/json'`. Finally, the authenticator set for
+the service may have provided an object of headers, which will override
+everything else.
 
 #### Incoming requests
 
@@ -151,8 +149,7 @@ Integreat status code. The mapping is as follows:
 - Everything else -> `'error'`
 
 When listening for incoming requests, the transporter will map the Integreat
-status code from the response to an http status code. The mapping is as
-follows:
+status code from the response to an http status code. The mapping is as follows:
 
 - `'ok'` -> `200`
 - `'noaction'` -> `200`
@@ -165,10 +162,42 @@ follows:
 - `'toomany'` -> `429`
 - Everything else -> `500`
 
+### Request and response helpers
+
+For incoming services that handle the http server themselves, the package
+exports the functions the transporter uses to turn requests into actions and
+responses into http responses:
+
+```javascript
+import {
+  actionFromRequest,
+  httpResponseFromResponse,
+} from 'integreat-transporter-http'
+
+const action = await actionFromRequest(request, port, incomingOptions)
+const { statusCode, headers, body } = httpResponseFromResponse(
+  response,
+  incomingOptions,
+)
+```
+
+- `actionFromRequest(request, port, incomingOptions)`: Reads the body of a
+  Node.js `IncomingMessage` and returns an action as described under
+  [Incoming requests](#incoming-requests), or `undefined` when the url is
+  invalid. `port` is used when the request's host header has no port.
+- `httpResponseFromResponse(response, incomingOptions)`: Returns the status code
+  (see the mapping above), the headers, and the body for an Integreat response.
+  Headers are lower cased, with `content-type: application/json` as the default,
+  and a `www-authenticate` header is set from the `challenges` option when the
+  response is `noaccess` with reason `noauth`.
+
+`incomingOptions` is the `incoming` object from the service options, and only
+`caseSensitivePath` and `challenges` are used.
+
 ### Authenticator
 
-The included http authenticator verifies `Authorization` header according to
-the given options, and responds with an `ok` response with an `ident` on the
+The included http authenticator verifies `Authorization` header according to the
+given options, and responds with an `ok` response with an `ident` on the
 `access` object, or an error.
 
 Example of use:
@@ -213,5 +242,5 @@ requests.
 ## License
 
 This project is licensed under the ISC License - see the
-[LICENSE](https://github.com/integreat-io/integreat/blob/master/LICENSE)
-file for details.
+[LICENSE](https://github.com/integreat-io/integreat/blob/master/LICENSE) file
+for details.

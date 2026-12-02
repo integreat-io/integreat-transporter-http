@@ -1,5 +1,7 @@
 import type { Action, Response, Headers } from 'integreat'
 import { RequestError, Response as GotResponse } from 'got'
+import { prepareIncoming } from './incoming.js'
+import type { IncomingOptions, ConnectionIncomingOptions } from '../types.js'
 
 export const dataFromResponse = (response: Response) =>
   typeof response.data === 'string'
@@ -34,14 +36,73 @@ export function statusCodeFromResponse(response: Response) {
 
 export const normalizeHeaders = (
   headers?: Record<string, string | string[] | undefined>,
-) =>
+): Record<string, string | string[]> | undefined =>
   headers
     ? Object.fromEntries(
         Object.entries(headers)
-          .filter(([, value]) => value !== undefined)
+          .filter(
+            (entry): entry is [string, string | string[]] =>
+              entry[1] !== undefined,
+          )
           .map(([key, value]) => [key.toLowerCase(), value]),
       )
     : undefined
+
+function wwwAuthHeadersFromOptions({ challenges }: ConnectionIncomingOptions) {
+  if (Array.isArray(challenges) && challenges.length > 0) {
+    // There may be more than one challenge, but we only support one for now
+    const challenge = challenges[0]
+    const params = [
+      ...(challenge.realm ? [`realm="${challenge.realm}"`] : []),
+      ...Object.entries(challenge.params).map(
+        ([key, value]) => `${key}="${value}"`,
+      ),
+    ].join(', ')
+    return {
+      ['www-authenticate']: `${challenge.scheme}${params ? ` ${params}` : ''}`,
+    }
+  }
+
+  return {}
+}
+
+function getHeadersAndSetAuthHeaders(
+  response: Response,
+  options: ConnectionIncomingOptions,
+) {
+  if (response.status === 'noaccess' && response.reason === 'noauth') {
+    return { ...response.headers, ...wwwAuthHeadersFromOptions(options) }
+  } else {
+    return response.headers
+  }
+}
+
+export interface HttpResponse {
+  statusCode: number
+  headers: Record<string, string | string[]>
+  body?: string
+}
+
+export const createHttpResponse = (
+  response: Response,
+  options: ConnectionIncomingOptions,
+): HttpResponse => ({
+  statusCode: statusCodeFromResponse(response),
+  headers: {
+    'content-type': 'application/json',
+    ...normalizeHeaders(getHeadersAndSetAuthHeaders(response, options)),
+  },
+  body: dataFromResponse(response),
+})
+
+/**
+ * Create the http status code, headers, and body to respond with from an
+ * Integreat response, the way the transporter does it when listening.
+ */
+export const httpResponseFromResponse = (
+  response: Response,
+  options: IncomingOptions = {},
+): HttpResponse => createHttpResponse(response, prepareIncoming(options))
 
 export const createResponse = (
   action: Action,

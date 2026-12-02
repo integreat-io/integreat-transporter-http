@@ -2,7 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { IncomingMessage } from 'http'
 
-import { actionFromRequest } from './request.js'
+import { createAction, actionFromRequest } from './request.js'
+
+// Setup
+
+const createRequest = (url: string, host = 'localhost') =>
+  ({
+    method: 'GET',
+    url,
+    headers: { host },
+    [Symbol.asyncIterator]() {
+      return {
+        next() {
+          return Promise.resolve({ value: undefined, done: true })
+        },
+      }
+    },
+  }) as IncomingMessage
 
 // Tests
 
@@ -43,7 +59,7 @@ test('should lowercase host when creating action from request', async () => {
     meta: {},
   }
 
-  const ret = await actionFromRequest(request, port)
+  const ret = await createAction(request, port)
 
   assert.deepEqual(ret, expectedAction)
 })
@@ -86,7 +102,7 @@ test('should treat query params ending in brackets as an array', async () => {
     meta: {},
   }
 
-  const ret = await actionFromRequest(request, port)
+  const ret = await createAction(request, port)
 
   assert.deepEqual(ret, expectedAction)
 })
@@ -108,7 +124,7 @@ test('should return undefined when url is invalid', async () => {
     },
   } as IncomingMessage
 
-  const ret = await actionFromRequest(request, port)
+  const ret = await createAction(request, port)
 
   assert.equal(ret, undefined)
 })
@@ -129,6 +145,59 @@ test('should return undefined when host header is invalid', async () => {
       }
     },
   } as IncomingMessage
+
+  const ret = await createAction(request, port)
+
+  assert.equal(ret, undefined)
+})
+
+// Tests -- actionFromRequest
+
+test('should create action from request with lower case path', async () => {
+  const port = 9064
+  const request = createRequest('/ENTRIES?filter=all')
+  const expectedAction = {
+    type: 'GET',
+    payload: {
+      method: 'GET',
+      hostname: 'localhost',
+      port,
+      path: '/entries',
+      queryParams: { filter: 'all' },
+      contentType: undefined,
+      headers: { host: 'localhost' },
+    },
+    meta: {},
+  }
+
+  const ret = await actionFromRequest(request, port)
+
+  assert.deepEqual(ret, expectedAction)
+})
+
+test('should keep path case when caseSensitivePath is true', async () => {
+  const port = 9065
+  const request = createRequest('/ENTRIES')
+  const options = { caseSensitivePath: true }
+
+  const ret = await actionFromRequest(request, port, options)
+
+  assert.equal(ret?.payload.path, '/ENTRIES')
+})
+
+test('should lower case path when caseSensitivePath is false', async () => {
+  const port = 9066
+  const request = createRequest('/ENTRIES')
+  const options = { caseSensitivePath: false }
+
+  const ret = await actionFromRequest(request, port, options)
+
+  assert.equal(ret?.payload.path, '/entries')
+})
+
+test('should return undefined from actionFromRequest when url is invalid', async () => {
+  const port = 9067
+  const request = createRequest('//')
 
   const ret = await actionFromRequest(request, port)
 

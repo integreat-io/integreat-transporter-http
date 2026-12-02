@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import transporter from './index.js'
+import transporter, {
+  actionFromRequest,
+  httpResponseFromResponse,
+} from './index.js'
 
 // Setup
 
@@ -18,6 +21,11 @@ test('should be a transporter', () => {
   assert.equal(typeof transporter.listen, 'function')
   assert.equal(typeof transporter.stopListening, 'function')
   assert.equal(typeof transporter.disconnect, 'function')
+})
+
+test('should export request and response helpers', () => {
+  assert.equal(typeof actionFromRequest, 'function')
+  assert.equal(typeof httpResponseFromResponse, 'function')
 })
 
 test('should have authentication string', () => {

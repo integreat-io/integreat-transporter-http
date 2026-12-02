@@ -1,5 +1,7 @@
 import type http from 'http'
+import { prepareIncoming } from './incoming.js'
 import type { Action } from 'integreat'
+import type { IncomingOptions } from '../types.js'
 
 async function readDataFromRequest(request: http.IncomingMessage) {
   const buffers = []
@@ -63,7 +65,18 @@ function contentTypeFromRequest(request: http.IncomingMessage) {
   return undefined
 }
 
-export async function actionFromRequest(
+export const lowerCaseActionPath = (action: Action): Action => ({
+  ...action,
+  payload: {
+    ...action.payload,
+    path:
+      typeof action.payload.path === 'string'
+        ? action.payload.path.toLowerCase()
+        : undefined,
+  },
+})
+
+export async function createAction(
   request: http.IncomingMessage,
   incomingPort: number,
 ): Promise<Action | undefined> {
@@ -92,4 +105,20 @@ export async function actionFromRequest(
     },
     meta: {},
   }
+}
+
+/**
+ * Create an action from an incoming http request, the way the transporter
+ * does it when listening. `port` is used when the request has no port in
+ * its host header.
+ */
+export async function actionFromRequest(
+  request: http.IncomingMessage,
+  port: number,
+  options: IncomingOptions = {},
+): Promise<Action | undefined> {
+  const action = await createAction(request, port)
+  return !action || prepareIncoming(options).caseSensitivePath
+    ? action
+    : lowerCaseActionPath(action)
 }
