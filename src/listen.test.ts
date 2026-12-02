@@ -1116,6 +1116,80 @@ test('should return 404 when path pattern does not match', async (t) => {
   assert(!response.headers['content-type'])
 })
 
+test('should dispatch when url path is below path pattern', async (t) => {
+  const dispatch = sinon.stub().resolves({ status: 'ok', data: '[]' })
+  const connection = {
+    status: 'ok',
+    server: http.createServer(),
+    incoming: { host: ['localhost'], path: ['/entries'], port: 9056 },
+  }
+  t.after(() => connection.server.close())
+  const url = 'http://localhost:9056/entries/ent1'
+
+  const ret = await listen(portHandlers)(dispatch, connection, authenticate)
+  const response = await sendRequest(url, options)
+
+  assert.deepEqual(ret, { status: 'ok' })
+  assert.equal(dispatch.callCount, 1)
+  assert.equal(response.statusCode, 200)
+})
+
+test('should not match path pattern that is only a string prefix', async (t) => {
+  const dispatch = sinon.stub().resolves({ status: 'ok', data: '[]' })
+  const connection = {
+    status: 'ok',
+    server: http.createServer(),
+    incoming: { host: ['localhost'], path: ['/entries'], port: 9057 },
+  }
+  t.after(() => connection.server.close())
+  const url = 'http://localhost:9057/entriesandmore'
+
+  const ret = await listen(portHandlers)(dispatch, connection, authenticate)
+  const response = await sendRequest(url, options)
+
+  assert.deepEqual(ret, { status: 'ok' })
+  assert.equal(dispatch.callCount, 0)
+  assert.equal(response.statusCode, 404)
+})
+
+test('should match the most specific path pattern for a sub-path', async (t) => {
+  const dispatch = sinon.stub().resolves({ status: 'ok', data: '[]' })
+  const server = http.createServer()
+  t.after(() => {
+    server.close()
+  })
+  const connection0 = {
+    status: 'ok',
+    server,
+    incoming: {
+      host: ['localhost'],
+      path: ['/entries'],
+      port: 9058,
+      sourceService: 'wrongApi',
+    },
+  }
+  const connection1 = {
+    status: 'ok',
+    server,
+    incoming: {
+      host: ['localhost'],
+      path: ['/entries/special'],
+      port: 9058,
+      sourceService: 'mainApi',
+    },
+  }
+  const url = 'http://localhost:9058/entries/special/ent1'
+
+  await listen(portHandlers)(dispatch, connection0, authenticate)
+  await listen(portHandlers)(dispatch, connection1, authenticate)
+  const response = await sendRequest(url, options)
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(dispatch.callCount, 1, `Dispatched ${dispatch.callCount} times`)
+  const dispatchedAction = dispatch.args[0][0]
+  assert.equal(dispatchedAction.payload.sourceService, 'mainApi')
+})
+
 test('should accept url with different casing than path pattern', async (t) => {
   const dispatch = sinon.stub().resolves({ status: 'ok', data: '[]' })
   const connection = {

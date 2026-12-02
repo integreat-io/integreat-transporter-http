@@ -36,8 +36,7 @@ const matchPattern = (path: string) =>
   function matchPattern(score: number, pattern: string) {
     const isMatch =
       path.startsWith(pattern) &&
-      (path.length === pattern.length ||
-        ['/', '?', '#'].includes(pattern[path.length]))
+      (path.length === pattern.length || path[pattern.length] === '/')
     return isMatch && pattern.length > score ? pattern.length : score
   }
 
