@@ -37,6 +37,8 @@ export function createHttpTransporter(
   return {
     authentication: 'asHttpHeaders',
 
+    authenticateBeforeListen: false,
+
     prepareOptions: (options: ServiceOptions) => options,
 
     connect: connect(transporterOptions),
